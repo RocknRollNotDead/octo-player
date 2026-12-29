@@ -7,7 +7,7 @@ import kotlin.math.abs
  * The languages the apps show. A language joins only once every screen has it; until then a
  * stored choice or a phone set to it falls back to English, and no app offers a language choice.
  */
-val OFFERED_LOCALES: Set<OctoLocale> = setOf(OctoLocale.En)
+val OFFERED_LOCALES: Set<OctoLocale> = setOf(OctoLocale.En, OctoLocale.Ru)
 
 /** Whether the apps offer a language choice at all. */
 val LANGUAGE_CHOICE_OFFERED: Boolean get() = OFFERED_LOCALES.size > 1
