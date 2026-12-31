@@ -838,6 +838,11 @@ class SubsonicClient(
             StationSongs(),
         ).entry
 
+    // Octo draws the listener's stations again, and answers once they are made.
+    suspend fun refreshStations() {
+        get("refreshStations", key = null, serializer = ServerInfo.serializer(), http = patient)
+    }
+
     // Streams the server runs. On Octo each is also a read-only playlist
     // with the same id, holding the songs it will play.
     suspend fun radioStations(): List<RadioStation> =

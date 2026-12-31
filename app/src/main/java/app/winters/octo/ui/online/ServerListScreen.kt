@@ -1,5 +1,9 @@
 package app.winters.octo.ui.online
 
+import kotlin.coroutines.cancellation.CancellationException
+import app.winters.octo.ui.common.QuietButton
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -92,6 +96,29 @@ class ServerListViewModel @AssistedInject constructor(
 
     fun reload() = page.reload()
 
+    var making by mutableStateOf(false)
+        private set
+    var makingFailed by mutableStateOf(false)
+        private set
+
+    // Has the server draw its stations again, then reads this one anew.
+    fun newPlaylist() {
+        viewModelScope.launch {
+            making = true
+            makingFailed = false
+            try {
+                discovery.refreshStations()
+                page.reload()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                makingFailed = true
+            } finally {
+                making = false
+            }
+        }
+    }
+
     private fun spec() = ListSpec.Online(if (route.radio) OnlineKind.Station else OnlineKind.List, route.id)
 
     // A station keeps going past its songs under its own name; a list is
@@ -129,6 +156,8 @@ class ServerListViewModel @AssistedInject constructor(
     }
 }
 
+private val DAILY_STATIONS = setOf("Your Radio", "Starter Radio", "Discovery Radio")
+
 // A list the server makes, such as a station or a Made for you list: its
 // songs, which play from any of them. A station shows the songs it has lined
 // up and keeps going once played. Nothing in it can be edited here.
@@ -161,6 +190,16 @@ fun ServerListScreen(
                         onPlay = { vm.play(null) },
                         onShuffle = vm::shuffle,
                     )
+                }
+                if (route.name in DAILY_STATIONS) {
+                    item(key = "new-playlist") {
+                        val label = when {
+                            vm.making -> "Making…"
+                            vm.makingFailed -> "Couldn’t make it. Try again"
+                            else -> "New playlist"
+                        }
+                        QuietButton(label, enabled = !vm.making, onClick = vm::newPlaylist)
+                    }
                 }
                 if (hiddenNote != null) {
                     item(key = "hidden-personal") { app.winters.octo.ui.playlist.EmptyNote(hiddenNote) }
