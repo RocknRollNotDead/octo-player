@@ -22,6 +22,7 @@ import app.winters.octo.output.OutputSwitch
 import app.winters.octo.player.PlayerSettings
 import app.winters.octo.radio.ALL_NEW_EMPTY_NOTICE
 import app.winters.octo.radio.DEFAULT_RADIO_DISCOVERY_PERCENT
+import app.winters.octo.radio.ActiveRadioSession
 import app.winters.octo.radio.RadioSessionKind
 import app.winters.octo.ui.common.Feedback
 import kotlinx.coroutines.CoroutineScope
@@ -177,7 +178,7 @@ class Autoplay internal constructor(
         val player = player ?: return
         val item = player.currentMediaItem
         val key = item?.entryId
-        val last = enabled && key != null && key != doneFor && !isRadio(item.mediaId) && !stations.keepsGoing(item) &&
+        val last = key != null && goesOn(item) && key != doneFor && !isRadio(item.mediaId) && !stations.keepsGoing(item) &&
             !standsDown() &&
             player.repeatMode == Player.REPEAT_MODE_OFF && !player.hasNextMediaItem() &&
             (player.isPlaying || player.playbackState == Player.STATE_ENDED)
@@ -192,6 +193,17 @@ class Autoplay internal constructor(
         watch = scope?.launch { watchAndAdd(player, key, item.mediaId) }
     }
 
+    // The song radio whose queue this entry ends, if any.
+    private fun radioOf(item: MediaItem): ActiveRadioSession<TrackEntity>? {
+        val session = radioSessions?.session?.value ?: return null
+        if (session.kind == RadioSessionKind.AutoplayRadio || session.queueId != (window?.queueId ?: 0L)) return null
+        val source = QueueSource.Played(session.sourceName.ifEmpty { null })
+        return session.takeIf { item.isAutoplay || item.queueSource == source }
+    }
+
+    // A radio never ends, so it takes songs with Autoplay off too.
+    private fun goesOn(item: MediaItem): Boolean = enabled || radioOf(item) != null
+
     private fun stop() {
         watch?.cancel()
         watch = null
@@ -202,7 +214,7 @@ class Autoplay internal constructor(
         // A planned blend can start up to LONGEST_EARLY_EXIT_MS before the end.
         val early = if (player.crossfadeMs > 0) LONGEST_EARLY_EXIT_MS else 0
         val lead = maxOf(LEAD_MS, player.crossfadeMs + early + LOAD_AHEAD_MS)
-        while (!autoplayDue(enabled, player.repeatMode, player.hasNextMediaItem(), player.remainingMs(), lead)) {
+        while (!autoplayDue(true, player.repeatMode, player.hasNextMediaItem(), player.remainingMs(), lead)) {
             delay(WATCH_EVERY_MS)
         }
         // The player holds the queue's end (at most a window of it): its last
@@ -210,13 +222,23 @@ class Autoplay internal constructor(
         // Autoplay near their taste.
         val entries = List(player.mediaItemCount) { player.getMediaItemAt(it) }
         val tail = entries.takeLast(30)
-        val anchors = tail.filterNot { it.isAutoplay }.map { it.mediaId }.filter { it != seedId }.takeLast(10).reversed()
+        // A radio stays with the song it started from; what it added itself
+        // counts among the recent songs too.
+        val radio = player.currentMediaItem?.let(::radioOf)
+        val picksSeed = radio?.similarSeedId ?: seedId
+        val anchors = tail.filter { radio != null || !it.isAutoplay }.map { it.mediaId }
+            .filter { it != picksSeed }.takeLast(10).reversed()
         val activeOverride = radioSessions?.session?.value
             ?.takeIf { it.queueId == (window?.queueId ?: 0L) }
             ?.overridePercent
         if (standsDown()) return
+        val before = tail.map { it.mediaId }
+        val held = entries.mapTo(HashSet()) { it.mediaId }
+        radio?.let { held.addAll(it.excludeIds) }
         val mix = try {
-            picksDetailed(seedId, tail.map { it.mediaId }, anchors, entries.mapTo(HashSet()) { it.mediaId }, activeOverride)
+            val first = picksDetailed(picksSeed, before, anchors, held, activeOverride)
+            // Nothing left around the radio's own song: go on from the last one.
+            if (first.ids.isEmpty() && picksSeed != seedId) picksDetailed(seedId, before, anchors, held, activeOverride) else first
         } catch (e: TotalsFailed) {
             doneFor = key
             Log.i("Octo", "autoplay: play counts failed")
@@ -235,7 +257,8 @@ class Autoplay internal constructor(
         // waits. Either way, only if the song is still the last one and the
         // setting still on.
         player.upkeep {
-            if (!enabled || standsDown() || player.currentMediaItem?.entryId != key || player.hasNextMediaItem()) return@upkeep
+            val current = player.currentMediaItem
+            if (current == null || !goesOn(current) || standsDown() || current.entryId != key || player.hasNextMediaItem()) return@upkeep
             val existing = radioSessions?.session?.value
             val currentQueueId = window?.queueId ?: 0L
             val notice = radioShortfallNotice(mix.effectivePercent, items.size, AUTOPLAY_BATCH)

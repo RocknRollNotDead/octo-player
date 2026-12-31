@@ -666,6 +666,14 @@ fun AppState.applyGlobalRadioDefaultNow() {
 internal fun AppState.onAutoplayCommitted(seed: Song, songs: List<Song>, effectivePercent: Int) {
     val prior = activeRadioSession
     if (prior?.isRetuning == true || radioStarting) return
+    // A song radio that goes on stays that radio.
+    if (prior != null && prior.kind != RadioSessionKind.AutoplayRadio && player.state.value.current?.source == activeRadioSource) {
+        if (songs.isEmpty() && effectivePercent == 100) notice = ALL_NEW_EMPTY_NOTICE
+        return
+    }
+    if (prior != null && prior.kind != RadioSessionKind.AutoplayRadio && player.state.value.current?.source == QueueSource.Autoplay &&
+        player.state.value.queue.any { it.key == activeRadioAnchorKey }
+    ) return
     val sessionId = prior?.takeIf { it.kind == RadioSessionKind.AutoplayRadio }?.sessionId ?: ++radioSessionSeq
     val shortfall = radioShortfallNotice(effectivePercent, songs, AUTOPLAY_BATCH)
     activeRadioSeeds = listOf(seed)
