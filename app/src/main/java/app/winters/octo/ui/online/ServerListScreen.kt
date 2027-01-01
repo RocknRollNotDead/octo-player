@@ -1,5 +1,7 @@
 package app.winters.octo.ui.online
 
+import app.winters.octo.subsonic.DAILY_STATIONS
+import app.winters.octo.i18n.LocalOctoStrings
 import kotlin.coroutines.cancellation.CancellationException
 import app.winters.octo.ui.common.QuietButton
 import androidx.compose.runtime.setValue
@@ -156,8 +158,6 @@ class ServerListViewModel @AssistedInject constructor(
     }
 }
 
-private val DAILY_STATIONS = setOf("Your Radio", "Starter Radio", "Discovery Radio")
-
 // A list the server makes, such as a station or a Made for you list: its
 // songs, which play from any of them. A station shows the songs it has lined
 // up and keeps going once played. Nothing in it can be edited here.
@@ -193,10 +193,11 @@ fun ServerListScreen(
                 }
                 if (route.name in DAILY_STATIONS) {
                     item(key = "new-playlist") {
+                        val strings = LocalOctoStrings.current
                         val label = when {
-                            vm.making -> "Making…"
-                            vm.makingFailed -> "Couldn’t make it. Try again"
-                            else -> "New playlist"
+                            vm.making -> strings.t("radio.making_playlist")
+                            vm.makingFailed -> strings.t("radio.new_playlist_failed")
+                            else -> strings.t("radio.new_playlist")
                         }
                         QuietButton(label, enabled = !vm.making, onClick = vm::newPlaylist)
                     }

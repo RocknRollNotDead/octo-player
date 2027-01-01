@@ -1,5 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.subsonic.DAILY_STATIONS
+import app.winters.octo.i18n.LocalOctoStrings
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.desktop.server.userMessage
 import app.winters.octo.subsonic.SubsonicException
@@ -171,7 +173,8 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     },
                     extras = {
                         if (playlist.name in DAILY_STATIONS) {
-                            HeaderIcon(OctoIcons.Repeat, if (making) "Making a new playlist" else "New playlist", {
+                            val label = LocalOctoStrings.current.t(if (making) "radio.making_playlist" else "radio.new_playlist")
+                            HeaderIcon(OctoIcons.Repeat, label, {
                                 scope.launch {
                                     making = true
                                     try {
@@ -198,8 +201,6 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
         }
     }
 }
-
-private val DAILY_STATIONS = setOf("Your Radio", "Starter Radio", "Discovery Radio")
 
 // The line under a playlist's name: whose it is, how many songs and how
 // long, and whether everyone on the server can see it (nothing for a
