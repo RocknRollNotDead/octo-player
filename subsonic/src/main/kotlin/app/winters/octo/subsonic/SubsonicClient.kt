@@ -56,6 +56,8 @@ const val DRAIN_ROOM_EVERY = 4L * 1024 * 1024
 val NO_VALUES: PagedValues = PagedValues.of(emptyList())
 
 // The stations Octo draws anew each day. The server names them, in English.
+// The station "My wave" plays: the listener's own, or the one before it is made.
+val WAVE_STATIONS = setOf("Your Radio", "Starter Radio")
 val DAILY_STATIONS = setOf("Your Radio", "Starter Radio", "Discovery Radio")
 
 class SubsonicClient(

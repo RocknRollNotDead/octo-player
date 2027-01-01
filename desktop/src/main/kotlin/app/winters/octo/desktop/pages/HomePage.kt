@@ -1,5 +1,6 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.subsonic.WAVE_STATIONS
 import app.winters.octo.desktop.ui.StationPicture
 import app.winters.octo.desktop.ui.PlaylistPicture
 import androidx.compose.foundation.layout.Arrangement
@@ -119,6 +120,22 @@ fun HomePage(app: AppState, visit: Visit) {
     val found = store.rediscovered
     val list = rememberListState(app.navigator, visit)
     var starting by remember { mutableStateOf<String?>(null) }
+    fun start(station: RadioStation) {
+        if (starting != null) return
+        starting = station.id
+        app.scope.launch {
+            try {
+                app.playStation(connection.client.playlist(station.id).entry, 0, false, station.id, station.name)
+            } catch (e: SubsonicException.NotFound) {
+                store.stationGone(station.id)
+                app.notice = "${station.name} isn't on the server any more."
+            } catch (e: SubsonicException) {
+                app.notice = "Couldn't start ${station.name}: ${e.userMessage()}"
+            } finally {
+                starting = null
+            }
+        }
+    }
     fun open(shelf: AlbumShelf): () -> Unit = { app.navigator.go(Page.Shelf(shelf)) }
     LazyColumn(Modifier.scrollbar(list, LocalBottomRoom.current), state = list, contentPadding = pagePadding(LocalBottomRoom.current)) {
         // Changing the shelves is a quiet word at the end of the title's line.
@@ -126,6 +143,9 @@ fun HomePage(app: AppState, visit: Visit) {
             PageTitle(OctoStrings.t("nav.home"), trailing = {
                 TextAction(OctoStrings.t("home.edit"), { app.openSettings(SettingsKey.Home) })
             })
+        }
+        shelves.stations.firstOrNull { it.name in WAVE_STATIONS }?.let { wave ->
+            item(key = "my-wave") { GlazeCapsule(null, LocalOctoStrings.current.t("radio.my_wave"), { start(wave) }) }
         }
         when {
             home == null && failure != null -> item(key = "failed") { FailedLine("Couldn't read Home from your server. $failure", store::retry) }
@@ -161,22 +181,7 @@ fun HomePage(app: AppState, visit: Visit) {
                         HomeSection.Stations -> if (shelves.stations.isNotEmpty()) {
                             moving(key = "shelf:stations") {
                                 ShelfRow(entry.section.title, shelves.stations, { it.id }, null) { station, _ ->
-                                    StationCard(app, station, starting == station.id) {
-                                        if (starting != null) return@StationCard
-                                        starting = station.id
-                                        app.scope.launch {
-                                            try {
-                                                app.playStation(connection.client.playlist(station.id).entry, 0, false, station.id, station.name)
-                                            } catch (e: SubsonicException.NotFound) {
-                                                store.stationGone(station.id)
-                                                app.notice = "${station.name} isn't on the server any more."
-                                            } catch (e: SubsonicException) {
-                                                app.notice = "Couldn't start ${station.name}: ${e.userMessage()}"
-                                            } finally {
-                                                starting = null
-                                            }
-                                        }
-                                    }
+                                    StationCard(app, station, starting == station.id) { start(station) }
                                 }
                             }
                         }
