@@ -56,7 +56,7 @@ class LanguageStoreTest {
 
         first.pick(AppLanguage.Ru)
         assertEquals(AppLanguage.Ru, first.language.value)
-        assertEquals("Russian is not offered yet, so the app shows English", OctoLocale.En, OctoStrings.currentLocale)
+        assertEquals(OctoLocale.Ru, OctoStrings.currentLocale)
 
         val second = LanguageStore(context)
         assertEquals(AppLanguage.Ru, second.language.value)
@@ -84,17 +84,14 @@ class LanguageStoreTest {
         assertTrue(SettingsIndex.BetweenSongs in searchSettings("crossfade"))
         assertTrue(SettingsIndex.LyricsOnline in searchSettings("lrclib"))
         assertTrue(SettingsIndex.Theme in searchSettings("material"))
-        assertFalse(SettingsIndex.Language in SettingsIndex.searchable(octoServer = false, material = true))
-        assertFalse(SettingsIndex.Language in SettingsIndex.searchable(octoServer = true))
+        assertTrue(SettingsIndex.Language in SettingsIndex.searchable(octoServer = false, material = true))
+        assertTrue(SettingsIndex.Language in SettingsIndex.searchable(octoServer = true))
     }
 
     @Test
-    fun pickingRussianWhileItIsNotOfferedKeepsWidgetsAndShortcutsEnglish() {
-        val english = nowPlayingFace(null, WidgetSize.Medium).title
-        val labels = LauncherShortcut.entries.map { shortcutLabel(it) }
+    fun pickingRussianTurnsWidgetsRussian() {
         LanguageStore(context).pick(AppLanguage.Ru)
-        assertEquals(english, nowPlayingFace(null, WidgetSize.Medium).title)
-        assertEquals(labels, LauncherShortcut.entries.map { shortcutLabel(it) })
+        assertEquals("Ничего не играет", nowPlayingFace(null, WidgetSize.Medium).title)
     }
 
     @Test
@@ -123,7 +120,7 @@ class LanguageStoreTest {
         manager.applicationLocales = LocaleList.forLanguageTags("ru-RU")
         store.syncFromPlatformLocale()
         assertEquals(AppLanguage.Ru, store.language.value)
-        assertEquals(OctoLocale.En, OctoStrings.currentLocale)
+        assertEquals(OctoLocale.Ru, OctoStrings.currentLocale)
 
         // OS Settings resets app language back to System default -> reconciles back to System.
         manager.applicationLocales = LocaleList.getEmptyLocaleList()
@@ -135,29 +132,28 @@ class LanguageStoreTest {
         config.setLocales(LocaleList(Locale.forLanguageTag("ru-RU")))
         store.onConfigurationChanged(config)
         assertEquals(AppLanguage.System, store.language.value)
-        assertEquals(OctoLocale.En, OctoStrings.currentLocale)
+        assertEquals(OctoLocale.Ru, OctoStrings.currentLocale)
     }
 
     @Test
     @Config(sdk = [33])
-    fun aRussianAppLanguageFromAnEarlierBuildGoesBackToThePhonesOwn() {
+    fun aRussianAppLanguageIsKept() {
         val manager = context.getSystemService(LocaleManager::class.java)!!
         manager.applicationLocales = LocaleList.forLanguageTags("ru")
-        context.getSharedPreferences(LanguageStore.FILE, Context.MODE_PRIVATE).edit().putString(LanguageStore.LANGUAGE, "ru").commit()
 
         LanguageStore(context)
 
-        assertTrue(manager.applicationLocales.isEmpty)
-        assertEquals(OctoLocale.En, OctoStrings.currentLocale)
+        assertFalse(manager.applicationLocales.isEmpty)
+        assertEquals(OctoLocale.Ru, OctoStrings.currentLocale)
     }
 
     @Test
-    fun onlyEnglishIsBuiltAndOfferedToAndroid() {
-        assertEquals(setOf(OctoLocale.En), OFFERED_LOCALES)
+    fun englishAndRussianAreBuiltAndOfferedToAndroid() {
+        assertEquals(setOf(OctoLocale.En, OctoLocale.Ru), OFFERED_LOCALES)
         val config = File("src/main/res/xml/locales_config.xml").readText()
-        assertEquals(listOf("en"), Regex("""android:name="([^"]+)"""").findAll(config).map { it.groupValues[1] }.toList())
+        assertEquals(listOf("en", "ru"), Regex("""android:name="([^"]+)"""").findAll(config).map { it.groupValues[1] }.toList())
         val build = File("build.gradle.kts").readText()
-        assertTrue("the build keeps only English resources", build.contains("""localeFilters += setOf("en")"""))
+        assertTrue("the build keeps both languages", build.contains("""localeFilters += setOf("en", "ru")"""))
     }
 
     @Test
