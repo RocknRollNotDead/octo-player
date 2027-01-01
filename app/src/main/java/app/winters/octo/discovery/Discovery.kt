@@ -344,6 +344,10 @@ class Discovery @Inject constructor(
         return resolve(client, sourceId, client.stationSongs(id, STATION_BATCH, after.mapNotNull(serverIds::get)))
     }
 
+    suspend fun refreshStations() {
+        server()?.first?.refreshStations()
+    }
+
     // A library album as the server lists it now, by its id: the library's
     // songs and, as finds, the ones it lacks (see outsideAlbumSongs), in the
     // server's order. The album asked for is the server's that most of its

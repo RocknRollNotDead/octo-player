@@ -1,5 +1,12 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.i18n.OctoStrings
+import app.winters.octo.subsonic.DAILY_STATIONS
+import app.winters.octo.design.OctoIcons
+import app.winters.octo.desktop.server.userMessage
+import app.winters.octo.subsonic.SubsonicException
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import app.winters.octo.design.WholeTxt
 import app.winters.octo.desktop.ui.PlaylistPicture
 import app.winters.octo.desktop.ui.summary
@@ -74,6 +81,8 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
     // Read again once the server's list says it changed (songs added from
     // a menu, a move saved), keeping the old one on screen meanwhile.
     val known = app.playlists.firstOrNull { it.id == id }
+    val scope = rememberCoroutineScope()
+    var making by remember(id) { mutableStateOf(false) }
     var failed by remember(id) { mutableStateOf<String?>(null) }
     var round by remember(id) { mutableIntStateOf(0) }
     LaunchedEffect(connection, id, known?.songCount, known?.changed, round) { failed = app.loadPlaylist(id) }
@@ -163,6 +172,22 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                         }
                     },
                     extras = {
+                        if (playlist.name in DAILY_STATIONS) {
+                            val label = OctoStrings.t(if (making) "radio.making_playlist" else "radio.new_playlist")
+                            HeaderIcon(OctoIcons.Repeat, label, {
+                                scope.launch {
+                                    making = true
+                                    try {
+                                        connection.client.refreshStations()
+                                        round++
+                                    } catch (e: SubsonicException) {
+                                        app.notice = e.userMessage()
+                                    } finally {
+                                        making = false
+                                    }
+                                }
+                            }, enabled = !making)
+                        }
                         MoreButton(app, "More for this playlist") { close -> PlaylistMenu(app, menuPlaylist, close) }
                     },
                     control = if (all.isEmpty()) null else ({ FilterBar(app, query, filter, all, oneLine = true) }),

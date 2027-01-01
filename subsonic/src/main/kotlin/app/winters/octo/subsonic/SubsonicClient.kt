@@ -55,6 +55,11 @@ const val DRAIN_ROOM_EVERY = 4L * 1024 * 1024
 // No values, for a paged call that sends none of a list.
 val NO_VALUES: PagedValues = PagedValues.of(emptyList())
 
+// The stations Octo draws anew each day. The server names them, in English.
+// The station "My wave" plays: the listener's own, or the one before it is made.
+val WAVE_STATIONS = setOf("Your Radio", "Starter Radio")
+val DAILY_STATIONS = setOf("Your Radio", "Starter Radio", "Discovery Radio")
+
 class SubsonicClient(
     // The address the server is known by. Its library is kept under this
     // address whichever one the calls go to.
@@ -837,6 +842,11 @@ class SubsonicClient(
             StationSongs.serializer(),
             StationSongs(),
         ).entry
+
+    // Octo draws the listener's stations again, and answers once they are made.
+    suspend fun refreshStations() {
+        get("refreshStations", key = null, serializer = ServerInfo.serializer(), http = patient)
+    }
 
     // Streams the server runs. On Octo each is also a read-only playlist
     // with the same id, holding the songs it will play.

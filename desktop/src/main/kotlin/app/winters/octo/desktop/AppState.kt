@@ -48,6 +48,7 @@ import app.winters.octo.desktop.nav.Shortcut
 import app.winters.octo.desktop.nav.VOLUME_STEP
 import app.winters.octo.desktop.pages.SignInForm
 import app.winters.octo.desktop.pages.askAboutChangedCertificate
+import app.winters.octo.desktop.player.PlayerState
 import app.winters.octo.desktop.player.DEFAULT_OUTPUT
 import app.winters.octo.desktop.player.DesktopPlayer
 import app.winters.octo.desktop.player.SilentPlayer
@@ -166,6 +167,7 @@ import app.winters.octo.playback.STATION_BATCH
 import app.winters.octo.playback.isStationId
 import app.winters.octo.radio.ALL_NEW_EMPTY_NOTICE
 import app.winters.octo.radio.ActiveRadioSession
+import app.winters.octo.radio.RadioSessionKind
 import app.winters.octo.radio.effectiveDiscoveryPercent
 import app.winters.octo.subsonic.OCTO_STATIONS
 import app.winters.octo.desktop.liveradio.LiveRadioModel
@@ -852,7 +854,7 @@ class AppState(
             }
             // The listener's own songs keep Autoplay near their taste.
             val anchors = playHistory
-                .filter { it.source != QueueSource.Autoplay && it.song.id != seed.id }
+                .filter { (radioGoesOn(state) || it.source != QueueSource.Autoplay) && it.song.id != seed.id }
                 .map { it.song }
                 .takeLast(10)
                 .reversed()
@@ -860,12 +862,18 @@ class AppState(
             val baseTuning = settings.current.playback.radioTuning
             val effPct = effectiveDiscoveryPercent(baseTuning.clampedDiscoveryPercent, activeRadioSession?.overridePercent, libOnly)
             val tuning = baseTuning.copy(discoveryPercent = effPct)
+            // A radio stays with the song it started from.
+            val radio = activeRadioSession?.takeIf { radioGoesOn(state) }
+            val start = activeRadioSeeds.firstOrNull()?.takeIf { radio != null } ?: seed
+            val skip = exclude + radio?.excludeIds.orEmpty()
+            suspend fun picks(from: Song) = autoplaySongs(
+                from, skip, connection?.client, library?.index, before, anchors.filter { it.id != from.id },
+                rating = { ratingOf(it) }, tuning = tuning,
+                libraryOnly = libOnly,
+            )
             withContext(Dispatchers.Default) {
-                autoplaySongs(
-                    seed, exclude, connection?.client, library?.index, before, anchors,
-                    rating = { ratingOf(it) }, tuning = tuning,
-                    libraryOnly = libOnly,
-                )
+                // Nothing left around the radio's own song: go on from this one.
+                picks(start).ifEmpty { if (start.id != seed.id) picks(seed) else emptyList() }
             }
         },
         standsDown = { state ->
@@ -884,10 +892,20 @@ class AppState(
                 libraryOnlyNow,
             )
         },
+        endless = ::radioGoesOn,
         onCommitted = { seed, songs, effPct ->
             onAutoplayCommitted(seed, songs, effPct)
         },
     ).also { it.start() }
+
+    // Whether the song playing belongs to a song radio still in the queue.
+    private fun radioGoesOn(state: PlayerState): Boolean {
+        val session = activeRadioSession ?: return false
+        val source = state.current?.source ?: return false
+        return session.kind != RadioSessionKind.AutoplayRadio &&
+            state.queue.any { it.key == activeRadioAnchorKey } &&
+            (source == activeRadioSource || source == QueueSource.Autoplay)
+    }
 
     // ---- End of the queue's edits ----
 

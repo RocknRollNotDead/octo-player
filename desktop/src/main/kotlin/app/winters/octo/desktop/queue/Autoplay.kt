@@ -62,6 +62,8 @@ class Autoplay(
     private val standsDown: (PlayerState) -> Boolean = { false },
     private val standsDownChanged: Flow<Int> = flowOf(0),
     private val effectiveDiscoveryPercent: () -> Int = { DEFAULT_RADIO_DISCOVERY_PERCENT },
+    // Whether the queue is a radio's, which goes on with the setting off.
+    private val endless: (PlayerState) -> Boolean = { false },
     private val onCommitted: (seed: Song, songs: List<Song>, effectivePercent: Int) -> Unit = { _, _, _ -> },
 ) {
     // The last song's watch, and the entry it is for.
@@ -86,7 +88,7 @@ class Autoplay(
     // The entry to add after, when everything says so; else null.
     private fun lastSong(state: PlayerState, on: Boolean): Long? {
         val current = state.current ?: return null
-        val due = on && state.playing && state.repeat == RepeatMode.Off && state.upcoming.isEmpty() &&
+        val due = (on || endless(state)) && state.playing && state.repeat == RepeatMode.Off && state.upcoming.isEmpty() &&
             !current.song.id.startsWith(OPENED_FILE_PREFIX) && !isRadio(current.song.id) && !standsDown(state)
         return current.key.takeIf { due }
     }
@@ -118,7 +120,7 @@ class Autoplay(
             if (songs.isEmpty() && effectivePercent != 100) return@launch
             // Only if the song is still the last one and the setting still on.
             val now = player.state.value
-            if (!enabled.value || now.current?.key != key || now.upcoming.isNotEmpty() || standsDown(now)) return@launch
+            if (!(enabled.value || endless(now)) || now.current?.key != key || now.upcoming.isNotEmpty() || standsDown(now)) return@launch
             if (songs.isEmpty()) {
                 onCommitted(seed, emptyList(), effectivePercent)
                 return@launch
