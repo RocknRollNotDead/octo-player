@@ -1,7 +1,6 @@
 package app.winters.octo.ui.home
 
 import app.winters.octo.subsonic.WAVE_STATIONS
-import app.winters.octo.i18n.LocalOctoStrings
 import app.winters.octo.ui.nav.ChartsRoute
 import app.winters.octo.ui.nav.HomeSectionsRoute
 import app.winters.octo.ui.connect.DevicesButton
@@ -159,7 +158,7 @@ fun HomeScreen(onOpen: (NavKey) -> Unit, vm: HomeViewModel = hiltViewModel()) {
             item { HomeTitle(onEdit = if (layout.shelves && sections != null) ({ onOpen(HomeSectionsRoute) }) else null) }
             vm.stations.firstOrNull { it.streamUrl == null && it.name in WAVE_STATIONS }?.let { wave ->
                 item(key = "my-wave") {
-                    QuietButton(LocalOctoStrings.current.t("radio.my_wave"), enabled = vm.startingStation == null, onClick = { vm.playStation(wave) })
+                    QuietButton(OctoStrings.t("radio.my_wave"), enabled = vm.startingStation == null, onClick = { vm.playStation(wave) })
                 }
             }
             if (layout.askAccess) item(key = "access") { AccessCard(access, vm) }

@@ -1,7 +1,7 @@
 package app.winters.octo.desktop.pages
 
+import app.winters.octo.i18n.OctoStrings
 import app.winters.octo.subsonic.DAILY_STATIONS
-import app.winters.octo.i18n.LocalOctoStrings
 import app.winters.octo.design.OctoIcons
 import app.winters.octo.desktop.server.userMessage
 import app.winters.octo.subsonic.SubsonicException
@@ -173,7 +173,7 @@ fun PlaylistPage(app: AppState, visit: Visit, id: String) {
                     },
                     extras = {
                         if (playlist.name in DAILY_STATIONS) {
-                            val label = LocalOctoStrings.current.t(if (making) "radio.making_playlist" else "radio.new_playlist")
+                            val label = OctoStrings.t(if (making) "radio.making_playlist" else "radio.new_playlist")
                             HeaderIcon(OctoIcons.Repeat, label, {
                                 scope.launch {
                                     making = true
