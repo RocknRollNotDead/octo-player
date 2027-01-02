@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -159,6 +160,12 @@ fun HomeScreen(onOpen: (NavKey) -> Unit, vm: HomeViewModel = hiltViewModel()) {
             vm.stations.firstOrNull { it.streamUrl == null && it.name in WAVE_STATIONS }?.let { wave ->
                 item(key = "my-wave") {
                     QuietButton(OctoStrings.t("radio.my_wave"), enabled = vm.startingStation == null, onClick = { vm.playStation(wave) })
+                }
+            }
+            vm.yearReviewUrl()?.let { url ->
+                item(key = "year-review") {
+                    val uri = LocalUriHandler.current
+                    QuietButton(OctoStrings.t("home.year_review"), onClick = { runCatching { uri.openUri(url) } })
                 }
             }
             if (layout.askAccess) item(key = "access") { AccessCard(access, vm) }

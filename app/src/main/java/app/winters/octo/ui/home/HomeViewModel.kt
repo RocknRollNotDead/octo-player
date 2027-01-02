@@ -102,7 +102,7 @@ class HomeViewModel @Inject constructor(
     private val prefs: HomePrefs,
     private val feedback: Feedback,
     private val serverSync: ServerSync,
-    sessions: SessionRepository,
+    private val sessions: SessionRepository,
     pins: PinStore,
     favourites: FavouritesDao,
     private val chartLists: ChartLists,
@@ -111,6 +111,11 @@ class HomeViewModel @Inject constructor(
     private val radioCatalog: RadioBrowser,
     private val merge: CatalogMerge,
 ) : ViewModel() {
+    // The year review page on the Octo server in use.
+    fun yearReviewUrl(): String? = (sessions.state.value as? SessionState.SignedIn)?.session
+        ?.takeIf { it.isOcto }?.client?.baseUrl
+        ?.newBuilder()?.encodedPath("/player/year.html")?.query(null)?.build()?.toString()
+
     // The live stations kept on this phone, for the Live radio shelf.
     val keptStations: StateFlow<KeptStations> =
         liveRadio.kept.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KeptStations())

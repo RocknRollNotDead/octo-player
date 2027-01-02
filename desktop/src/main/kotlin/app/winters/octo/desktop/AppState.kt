@@ -484,6 +484,11 @@ class AppState(
         openUrl(base.newBuilder().encodedPath("/admin/").query(null).build().toString())
     }
 
+    fun openYearReview() {
+        val base = connection?.client?.baseUrl ?: return
+        openUrl(base.newBuilder().encodedPath("/player/year.html").query(null).build().toString())
+    }
+
     // The user's playlists, for the sidebar and "Add to playlist".
     var playlists by mutableStateOf<List<Playlist>>(emptyList())
         private set

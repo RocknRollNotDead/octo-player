@@ -147,6 +147,9 @@ fun HomePage(app: AppState, visit: Visit) {
         shelves.stations.firstOrNull { it.name in WAVE_STATIONS }?.let { wave ->
             item(key = "my-wave") { GlazeCapsule(null, OctoStrings.t("radio.my_wave"), { start(wave) }) }
         }
+        if (app.connection?.isOcto == true) {
+            item(key = "year-review") { GlazeCapsule(null, OctoStrings.t("home.year_review"), app::openYearReview) }
+        }
         when {
             home == null && failure != null -> item(key = "failed") { FailedLine("Couldn't read Home from your server. $failure", store::retry) }
             home == null -> item(key = "loading") { LoadingLine() }
