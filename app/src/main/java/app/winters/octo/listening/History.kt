@@ -40,6 +40,20 @@ fun recentHistory(local: List<PlayedAt>, server: List<ServerPlayedTrack>, limit:
         .take(limit)
 }
 
+// The phone's list with the server's plays from every app. A server play close
+// to one already listed is that same play.
+fun withServerHistory(shown: List<HistoryPlay>, server: List<HistoryPlay>, limit: Int): List<HistoryPlay> {
+    val mine = shown.groupBy({ it.track.id }, { it.at })
+    val elsewhere = server.filter { play ->
+        val window = play.track.durationMs.coerceAtLeast(0) + OWN_PLAY_SLACK_MS
+        mine[play.track.id].orEmpty().none { abs(it - play.at) <= window }
+    }
+    return (shown + elsewhere)
+        .distinctBy { it.track.id to it.at }
+        .sortedWith(compareByDescending<HistoryPlay> { it.at }.thenBy { it.track.id })
+        .take(limit)
+}
+
 // Plays under a heading per day: Today, Yesterday, the weekday for the
 // rest of the week, then the date, with the year once it is not this one.
 // The plays come newest first and keep that order. The headings are shared

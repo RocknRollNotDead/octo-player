@@ -53,6 +53,10 @@ import app.winters.octo.ui.common.SongRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import app.winters.octo.listening.ServerHistory
+import app.winters.octo.listening.withServerHistory
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -67,17 +71,23 @@ import javax.inject.Inject
 // played list shows.
 private const val RECENT_PLAYS = 500
 private const val MOST_PLAYED = 100
+private const val SERVER_PLAYS = 200
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val history: PlayHistory,
     private val playback: PlaybackConnection,
+    private val server: ServerHistory,
 ) : ViewModel() {
     var range by mutableStateOf(HistoryRange.FourWeeks)
 
     // The latest plays under a heading per day. Null until the first read.
+    // The phone's own show at once; the server's join when it answers.
     val days: StateFlow<List<HistoryDay>?> = history.recentPlays(RECENT_PLAYS)
+        .combine(flow { emit(emptyList()); emit(server.recent(SERVER_PLAYS)) }) { mine, theirs ->
+            withServerHistory(mine, theirs, RECENT_PLAYS)
+        }
         .map { historyDays(it, System.currentTimeMillis(), ZoneId.systemDefault()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
