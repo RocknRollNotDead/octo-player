@@ -1,10 +1,12 @@
 package app.winters.octo.listening
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import app.winters.octo.catalog.AlbumEntity
+import app.winters.octo.catalog.OnlineSongEntity
 import app.winters.octo.catalog.PlayedAt
 import app.winters.octo.catalog.PlayedTrack
 import app.winters.octo.catalog.TrackEntity
@@ -136,6 +138,19 @@ internal const val TRACKS_AMONG_SQL = "SELECT * FROM track WHERE id IN (:ids)"
 internal const val RECENT_PLAYS_SQL = """
     SELECT t.*, p.startedAt AS startedAt
     FROM play_event p CROSS JOIN track t ON t.id = p.trackId
+    ORDER BY p.startedAt DESC LIMIT :limit
+"""
+
+// A play of a song found online, and when it started.
+data class FindPlayedAt(
+    @Embedded val song: OnlineSongEntity,
+    val startedAt: Long,
+)
+
+// The latest plays of songs found online, which the library does not have.
+internal const val RECENT_FIND_PLAYS_SQL = """
+    SELECT o.*, p.startedAt AS startedAt
+    FROM play_event p CROSS JOIN online_song o ON o.id = p.trackId
     ORDER BY p.startedAt DESC LIMIT :limit
 """
 
@@ -302,6 +317,9 @@ interface PlayTotalsDao {
 
     @Query(RECENT_PLAYS_SQL)
     suspend fun recentPlays(limit: Int): List<PlayedAt>
+
+    @Query(RECENT_FIND_PLAYS_SQL)
+    suspend fun recentFindPlays(limit: Int): List<FindPlayedAt>
 
     @Query(PLAYS_AMONG_SQL)
     suspend fun playsAmong(ids: List<String>): List<PlayCount>

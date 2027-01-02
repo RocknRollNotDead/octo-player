@@ -101,7 +101,7 @@ class QueryPartDPlanTest {
     @Test
     fun thePruneLooksEachFindUpByIndex() {
         val lines = plans(PRUNE_FINDS_SQL)
-        for (index in listOf("index_playlist_item_trackId", "index_queue_entry_trackId", "index_playlist_edit_log_trackId")) {
+        for (index in listOf("index_playlist_item_trackId", "index_queue_entry_trackId", "index_playlist_edit_log_trackId", "index_play_event_trackId_startedAt")) {
             assertTrue("$index in $lines", lines.any { index in it })
         }
         val problems = lines.filter { line ->

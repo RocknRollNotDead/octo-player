@@ -1,9 +1,11 @@
 package app.winters.octo.listening
 
 import app.winters.octo.catalog.AlbumEntity
+import app.winters.octo.catalog.PlayedAt
 import app.winters.octo.catalog.PlayedTrack
 import app.winters.octo.catalog.ServerPlayedTrack
 import app.winters.octo.catalog.TrackEntity
+import app.winters.octo.discovery.asTrack
 import app.winters.octo.home.QUIET_DAYS
 import app.winters.octo.home.Rediscovery
 import kotlin.math.abs
@@ -83,7 +85,8 @@ private fun lastOf(album: AlbumPlays): Long? = album.lastPlayed?.takeIf { it > 0
 // one of the phone's own (sent there) or older than the phone's plays
 // reach. One walk of the server copies keeps the latest `limit` of those.
 internal suspend fun recentHistoryOf(dao: PlayTotalsDao, limit: Int, hooks: PlayWalkHooks, page: Int = PLAY_PAGE): List<HistoryPlay> {
-    val local = dao.recentPlays(limit)
+    val found = dao.recentFindPlays(limit).map { PlayedAt(it.song.asTrack(), it.startedAt) }
+    val local = (dao.recentPlays(limit) + found).sortedByDescending { it.startedAt }.take(limit)
     val mine = local.groupBy({ it.track.id }, { it.startedAt })
     val horizon = if (local.size >= limit) local.minOfOrNull { it.startedAt } ?: Long.MIN_VALUE else Long.MIN_VALUE
     val kept = TopOf(limit, compareByDescending<CopyPlays> { it.lastPlayedAt }.thenBy { it.trackId })

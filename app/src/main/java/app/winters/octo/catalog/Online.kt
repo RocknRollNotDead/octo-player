@@ -24,13 +24,14 @@ fun isFind(trackId: String) = trackId.startsWith(FIND_PREFIX)
 // being written names it before it is shown), while any queue holds it (a
 // parked account's included), and while a playlist's edit log names it.
 // The playlist rows, the queue's entries and the edit log are each probed
-// on their song id index.
+// on their song id index. A find that was played is kept for History.
 internal const val PRUNE_FINDS_SQL = """
     DELETE FROM online_song WHERE sourceId NOT IN (:kept) OR (
         sourceId = :sourceId AND requestedAt = 0 AND seenAt < :before
         AND NOT EXISTS (SELECT 1 FROM playlist_item i WHERE i.trackId = online_song.id)
         AND NOT EXISTS (SELECT 1 FROM queue_entry q WHERE q.trackId = online_song.id)
         AND NOT EXISTS (SELECT 1 FROM playlist_edit_log e WHERE e.trackId = online_song.id)
+        AND NOT EXISTS (SELECT 1 FROM play_event p WHERE p.trackId = online_song.id)
     )
 """
 

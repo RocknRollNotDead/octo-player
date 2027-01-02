@@ -88,7 +88,7 @@ class PlayHistory internal constructor(
     // read as one state of the library, again on each change of the plays
     // or the copies.
     fun recentPlays(limit: Int = HISTORY_RECENT): Flow<List<HistoryPlay>> =
-        changes(listOf("play_event", "source_track", "track"))
+        changes(listOf("play_event", "source_track", "track", "online_song"))
             .conflate()
             .map {
                 store.ready()
